@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { entries, lastBackupAt, markBackup, replaceAll, saveSettings, settings } from '../db'
 import { buildBackup, parseBackup, planMerge, type MergePlan, type ParsedBackup } from '../lib/backup'
 import { fmtDate, fmtKg, isDateKey, MAX_CM, MAX_KG, MIN_CM, MIN_KG, parseCm, parseKg, todayKey, type Settings } from '../lib/calc'
-import { downloadText, readFileAsText } from '../lib/download'
+import { downloadText, readFileAsText, shareTextFile } from '../lib/download'
 import { storageStatus } from '../lib/persist'
 import { toast } from '../lib/toast'
 
@@ -50,6 +50,24 @@ export function Ajustes() {
     downloadText(`diario-peso-${todayKey()}.json`, JSON.stringify(b, null, 1), 'application/json')
     markBackup(b.exportedAt).catch((e) => toast(`Copia descargada, pero no se ha podido anotar la fecha: ${e}`))
     toast(`Copia descargada (${b.entries.length} pesos)`)
+  }
+
+  async function share() {
+    const b = buildBackup(entries.value, settings.value)
+    const text = JSON.stringify(b, null, 1)
+    try {
+      const res = await shareTextFile(`diario-peso-${todayKey()}.json`, text)
+      if (res === 'cancelled') return
+      if (res === 'unsupported') {
+        downloadText(`diario-peso-${todayKey()}.json`, text, 'application/json')
+        toast('Este navegador no deja compartir archivos: copia descargada')
+      } else {
+        toast(`Copia enviada (${b.entries.length} pesos)`)
+      }
+      await markBackup(b.exportedAt)
+    } catch (e) {
+      toast(`No se ha podido compartir: ${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   async function pickFile(ev: Event) {
@@ -128,19 +146,23 @@ export function Ajustes() {
         <h2>Copia de seguridad</h2>
         <p class="sub">
           Los pesos se guardan solo en este móvil. Descarga una copia de vez en cuando y guárdala (en Drive, en el
-          correo…): si cambias de móvil o se borran los datos del navegador, la cargas aquí y vuelve todo.
+          correo…): si cambias de móvil o se borran los datos del navegador, la cargas aquí y vuelve todo. La de
+          Drive se guarda como .txt (Android no deja compartir .json); para cargarla valen las dos.
         </p>
         <p>
           {all.length} pesos guardados.{' '}
           {lb ? `Última copia: ${fmtDate(lb.slice(0, 10))}.` : 'Aún no has descargado ninguna copia.'}
         </p>
-        <button class="btn primary" onClick={download} disabled={!all.length}>
-          Descargar copia
+        <button class="btn primary" onClick={share} disabled={!all.length}>
+          Guardar copia en Drive (o correo…)
+        </button>
+        <button class="btn ghost" onClick={download} disabled={!all.length}>
+          Descargar copia en el móvil
         </button>
         <button class="btn ghost" onClick={() => fileInput.current?.click()}>
           Cargar una copia
         </button>
-        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={pickFile} />
+        <input ref={fileInput} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={pickFile} />
         {persisted === false && (
           <p class="hint warn">
             El navegador no ha confirmado que vaya a guardar los datos para siempre. Instala la app en la pantalla de
