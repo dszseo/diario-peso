@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { entries, lastBackupAt, settings } from '../db'
 import { BACKUP_EVERY_DAYS, daysSinceBackup, shareBackup } from '../copia'
 import { RANGES, WeightChart, type Range } from '../components/Chart'
-import { fmtDate, fmtDiff, fmtKg, milestones, projectGoal, SAFE_KG_WEEK, startEntry, summarize, weeklyRate } from '../lib/calc'
+import { daysSinceLast, fmtDate, fmtDiff, fmtKg, fmtNum, milestones, riseFromLow, stall, trend7, projectGoal, SAFE_KG_WEEK, startEntry, summarize, weeklyRate } from '../lib/calc'
 import { navigate } from '../router'
 import { entryDialog } from '../ui'
 
@@ -63,6 +63,7 @@ export function Resumen() {
         <span aria-hidden="true">＋</span> Apuntar peso
       </button>
 
+      {all.length > 0 && <Avisos />}
       {all.length > 0 && <BackupWarn />}
 
       <section class="card chart-card">
@@ -73,7 +74,7 @@ export function Resumen() {
             </button>
           ))}
         </div>
-        <WeightChart all={all} goalKg={s.goalKg} range={range} />
+        <WeightChart all={all} goalKg={s.goalKg} ceilingKg={s.ceilingKg} range={range} />
       </section>
 
       {sum && <Ritmo />}
@@ -227,5 +228,75 @@ function Hitos() {
         </ul>
       )}
     </section>
+  )
+}
+
+/** Semanas que costaría bajar `kg` a 1 kg/semana y a 0,5 kg/semana (el ritmo que da el NHS). */
+function semanas(kg: number): string {
+  const a = Math.max(1, Math.round(kg))
+  const b = Math.max(1, Math.round(kg / 0.5))
+  return a === b ? `${a} semanas` : `${a}-${b} semanas`
+}
+
+function Avisos() {
+  const all = entries.value
+  const s = settings.value
+  const last = all[all.length - 1]
+  const rise = riseFromLow(all, s.startDate)
+  const alarma = s.alarmKg != null && rise != null && rise.rise >= s.alarmKg ? rise : null
+  const t = trend7(all)
+  const media = t[t.length - 1]
+  const st = alarma ? null : stall(all, s.goalKg)
+  const sin = daysSinceLast(all)
+  return (
+    <>
+      {alarma && (
+        <section class="card alerta roja" role="alert">
+          <strong>Tu media ha subido {fmtDiff(alarma.rise)} desde tu mínimo</strong>
+          <p>
+            Lo más bajo fue {fmtKg(alarma.minKg)} (media de 7 días, {fmtDate(alarma.minDate)}); ahora estás en{' '}
+            {fmtKg(alarma.nowKg)}.
+          </p>
+          <p class="sub">
+            Es el mejor momento para pararlo: a un ritmo de 0,5-1 kg por semana, {fmtNum(alarma.rise).replace(/,0$/, '')} kg
+            son {semanas(alarma.rise)}. Si llegan a ser 6 kg, serían {semanas(6)}.
+          </p>
+        </section>
+      )}
+      {s.ceilingKg != null &&
+        (last.kg > s.ceilingKg ? (
+          <section class="card alerta roja" role="alert">
+            <strong>Has pasado tu techo de {fmtKg(s.ceilingKg)}</strong>
+            <p>
+              Tu último peso es {fmtKg(last.kg)} ({fmtDiff(last.kg - s.ceilingKg)} por encima). Tu media de 7 días:{' '}
+              {fmtKg(media)}.
+            </p>
+          </section>
+        ) : (
+          <section class="card alerta gris">
+            <span class="lbl">Margen hasta tu techo ({fmtKg(s.ceilingKg)})</span>
+            <strong>{fmtKg(s.ceilingKg - last.kg)}</strong>
+          </section>
+        ))}
+      {st && (
+        <section class="card alerta azul">
+          <strong>Llevas 3 semanas sin bajar</strong>
+          <p>
+            Tu ritmo de estas 3 semanas es {fmtDiff(st.perWeek)} a la semana. Es normal: al pesar menos, el cuerpo gasta
+            menos energía y bajar cuesta más. No es un fracaso.
+          </p>
+          <p class="sub">Lo que más ayuda a no recuperar es seguir pesándote, aunque no baje.</p>
+        </section>
+      )}
+      {sin != null && sin >= 4 && (
+        <section class="card alerta gris">
+          <strong>Llevas {sin} días sin pesarte</strong>
+          <p class="sub">
+            Quienes mantienen el peso perdido suelen pesarse al menos una vez a la semana (3 de cada 4 en el registro
+            estadounidense de personas que lo han conseguido).
+          </p>
+        </section>
+      )}
+    </>
   )
 }

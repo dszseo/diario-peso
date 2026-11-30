@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { entries, lastBackupAt, markBackup, replaceAll, saveSettings, settings } from '../db'
 import { buildBackup, parseBackup, planMerge, type MergePlan, type ParsedBackup } from '../lib/backup'
-import { fmtDate, fmtKg, isDateKey, MAX_CM, MAX_KG, MIN_CM, MIN_KG, parseCm, parseKg, todayKey, type Settings } from '../lib/calc'
+import { fmtDate, fmtKg, isDateKey, MAX_ALARM, MAX_CM, MAX_KG, MIN_ALARM, MIN_CM, MIN_KG, parseCm, parseKg, todayKey, type Settings } from '../lib/calc'
 import { downloadText, readFileAsText } from '../lib/download'
 import { shareBackup } from '../copia'
 import { storageStatus } from '../lib/persist'
@@ -14,6 +14,8 @@ export function Ajustes() {
   const [goal, setGoal] = useState(num(s.goalKg))
   const [height, setHeight] = useState(num(s.heightCm))
   const [start, setStart] = useState(s.startDate ?? '')
+  const [alarm, setAlarm] = useState(num(s.alarmKg))
+  const [ceiling, setCeiling] = useState(num(s.ceilingKg))
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<{ parsed: ParsedBackup; plan: MergePlan; name: string } | null>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
@@ -36,7 +38,20 @@ export function Ajustes() {
       if (heightCm == null) return setError(`La altura va en centímetros, entre ${MIN_CM} y ${MAX_CM} (por ejemplo 178).`)
     }
     if (start && !isDateKey(start)) return setError('La fecha de inicio no vale.')
-    const next: Settings = { goalKg, heightCm, startDate: start || null }
+    let alarmKg: number | null = null
+    if (alarm.trim()) {
+      const a = Number(alarm.trim().replace(',', '.'))
+      if (!Number.isFinite(a) || a < MIN_ALARM || a > MAX_ALARM) {
+        return setError(`La alarma de subida va de ${MIN_ALARM.toString().replace('.', ',')} a ${MAX_ALARM} kg (o vacía para apagarla).`)
+      }
+      alarmKg = Math.round(a * 10) / 10
+    }
+    let ceilingKg: number | null = null
+    if (ceiling.trim()) {
+      ceilingKg = parseKg(ceiling)
+      if (ceilingKg == null) return setError(`El techo tiene que estar entre ${MIN_KG} y ${MAX_KG} kg.`)
+    }
+    const next: Settings = { goalKg, heightCm, startDate: start || null, alarmKg, ceilingKg }
     try {
       await saveSettings(next)
       setError(null)
@@ -77,7 +92,13 @@ export function Ajustes() {
         const cur = settings.value
         const ps = parsed.settings
         const merged: Settings | null = ps
-          ? { goalKg: cur.goalKg ?? ps.goalKg, heightCm: cur.heightCm ?? ps.heightCm, startDate: cur.startDate ?? ps.startDate }
+          ? {
+              goalKg: cur.goalKg ?? ps.goalKg,
+              heightCm: cur.heightCm ?? ps.heightCm,
+              startDate: cur.startDate ?? ps.startDate,
+              alarmKg: cur.alarmKg,
+              ceilingKg: cur.ceilingKg ?? ps.ceilingKg,
+            }
           : null
         await replaceAll(plan.merged, merged)
       }
@@ -85,6 +106,8 @@ export function Ajustes() {
       setGoal(num(s2.goalKg))
       setHeight(num(s2.heightCm))
       setStart(s2.startDate ?? '')
+      setAlarm(num(s2.alarmKg))
+      setCeiling(num(s2.ceilingKg))
       toast(mode === 'replace' ? `Copia cargada: ${parsed.entries.length} pesos` : `Añadidos ${plan.added} pesos, cambiados ${plan.changed}`)
       setPending(null)
     } catch (e) {
@@ -119,6 +142,21 @@ export function Ajustes() {
             Quitar el día de inicio
           </button>
         )}
+        <h2>Para no recuperar</h2>
+        <label class="field">
+          <span>Alarma de subida (kg)</span>
+          <input type="text" inputMode="decimal" value={alarm} placeholder="Vacío = apagada" onInput={(e) => setAlarm((e.target as HTMLInputElement).value)} />
+          <small class="sub">
+            Avisa en Resumen si tu media de 7 días sube estos kilos por encima de su punto más bajo. Por defecto 1,5.
+          </small>
+        </label>
+        <label class="field">
+          <span>Techo de mantenimiento (kg)</span>
+          <input type="text" inputMode="decimal" value={ceiling} placeholder="Por ejemplo 102" onInput={(e) => setCeiling((e.target as HTMLInputElement).value)} />
+          <small class="sub">
+            El peso que no quieres volver a pasar. Sale en la gráfica y en Resumen verás el margen que te queda.
+          </small>
+        </label>
         {error && <p class="hint error">{error}</p>}
         <button type="submit" class="btn primary">
           Guardar

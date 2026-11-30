@@ -1,8 +1,10 @@
 import {
   DEFAULT_SETTINGS,
   isDateKey,
+  MAX_ALARM,
   MAX_CM,
   MAX_KG,
+  MIN_ALARM,
   MIN_CM,
   MIN_KG,
   sortAsc,
@@ -73,6 +75,9 @@ export function parseBackup(text: string, now = Date.now()): ParsedBackup {
       goalKg: isNum(s.goalKg) && s.goalKg >= MIN_KG && s.goalKg <= MAX_KG ? s.goalKg : DEFAULT_SETTINGS.goalKg,
       heightCm: isNum(s.heightCm) && s.heightCm >= MIN_CM && s.heightCm <= MAX_CM ? s.heightCm : DEFAULT_SETTINGS.heightCm,
       startDate: isDateKey(s.startDate) ? s.startDate : DEFAULT_SETTINGS.startDate,
+      alarmKg:
+        s.alarmKg === null ? null : isNum(s.alarmKg) && s.alarmKg >= MIN_ALARM && s.alarmKg <= MAX_ALARM ? s.alarmKg : DEFAULT_SETTINGS.alarmKg,
+      ceilingKg: isNum(s.ceilingKg) && s.ceilingKg >= MIN_KG && s.ceilingKg <= MAX_KG ? s.ceilingKg : DEFAULT_SETTINGS.ceilingKg,
     }
   }
   return { entries: sortAsc([...byDate.values()]), settings }

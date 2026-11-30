@@ -63,7 +63,7 @@ function dateTicks(d0: number, d1: number, width: number, xOf: (d: number) => nu
   return out
 }
 
-export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: number | null; range: Range }) {
+export function WeightChart({ all, goalKg, ceilingKg = null, range }: { all: Entry[]; goalKg: number | null; ceilingKg?: number | null; range: Range }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(340)
   const [sel, setSel] = useState<number | null>(null)
@@ -120,6 +120,12 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
   if (goalNear && goalKg != null) {
     lo = Math.min(lo, goalKg)
     hi = Math.max(hi, goalKg)
+  }
+  // El techo se enseña si cae cerca de los datos (como el objetivo).
+  const ceilNear = ceilingKg != null && ceilingKg >= lo - 5 && ceilingKg <= hi + 5
+  if (ceilNear && ceilingKg != null) {
+    lo = Math.min(lo, ceilingKg)
+    hi = Math.max(hi, ceilingKg)
   }
   if (hi - lo < 2) {
     const mid = (hi + lo) / 2
@@ -221,6 +227,14 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
             <line class="goal" x1={PAD.left} x2={width - PAD.right} y1={yOf(goalKg)} y2={yOf(goalKg)} />
             <text class="goal-label" x={PAD.left + 4} y={yOf(goalKg) - 6}>
               Objetivo
+            </text>
+          </g>
+        )}
+        {ceilingKg != null && ceilNear && (
+          <g>
+            <line class="ceil" x1={PAD.left} x2={width - PAD.right} y1={yOf(ceilingKg)} y2={yOf(ceilingKg)} />
+            <text class="ceil-label" x={width - PAD.right - 4} y={yOf(ceilingKg) - 6} text-anchor="end">
+              Techo
             </text>
           </g>
         )}

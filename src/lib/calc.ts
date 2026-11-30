@@ -12,9 +12,15 @@ export interface Settings {
   heightCm: number | null
   /** Si está puesto, el «peso de inicio» es el primer registro desde ese día. */
   startDate: string | null
+  /** Alarma si la media de 7 días sube estos kg sobre su mínimo. null = apagada. */
+  alarmKg: number | null
+  /** Peso que no quieres pasar (mantenimiento). null = sin techo. */
+  ceilingKg: number | null
 }
 
-export const DEFAULT_SETTINGS: Settings = { goalKg: null, heightCm: null, startDate: null }
+export const DEFAULT_SETTINGS: Settings = { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null }
+export const MIN_ALARM = 0.5
+export const MAX_ALARM = 10
 
 export const MIN_KG = 20
 export const MAX_KG = 400
@@ -454,4 +460,48 @@ export function milestones(asc: Entry[], s: Settings): Milestone[] {
       const hit = label.startsWith('Bajar de') ? since.find((e) => e.kg < kg) : since.find((e) => e.kg <= kg)
       return { kg, label, reached: hit ? hit.date : null }
     })
+}
+
+// ---------- Avisos: subida, techo, estancamiento y días sin pesarse ----------
+
+export interface Rise {
+  /** Cuánto ha subido la media de 7 días desde su mínimo. */
+  rise: number
+  minKg: number
+  minDate: string
+  nowKg: number
+}
+
+/** Subida de la media de 7 días desde su punto más bajo (desde el inicio). null si no ha subido nada. */
+export function riseFromLow(asc: Entry[], startDate: string | null): Rise | null {
+  const start = startEntry(asc, startDate)
+  if (!start || asc.length < 2) return null
+  const t = trend7(asc)
+  let minI = -1
+  for (let i = 0; i < asc.length; i++) {
+    if (asc[i].date < start.date) continue
+    if (minI < 0 || t[i] < t[minI]) minI = i
+  }
+  const last = asc.length - 1
+  if (minI < 0 || minI === last) return null
+  const rise = round2(t[last] - t[minI])
+  if (rise <= 0) return null
+  return { rise, minKg: t[minI], minDate: asc[minI].date, nowKg: t[last] }
+}
+
+export const STALL_DAYS = 21
+/** Bajar menos de esto a la semana durante 3 semanas cuenta como estancado. */
+export const STALL_KG_WEEK = 0.15
+
+/** Ritmo de las últimas 3 semanas si estás estancado lejos del objetivo; si no, null. */
+export function stall(asc: Entry[], goalKg: number | null): Rate | null {
+  if (goalKg == null || !asc.length) return null
+  const r = weeklyRate(asc, STALL_DAYS)
+  if (!r || r.fitted <= goalKg + 0.5) return null
+  return Math.abs(r.perWeek) < STALL_KG_WEEK ? r : null
+}
+
+export function daysSinceLast(asc: Entry[], today: string = todayKey()): number | null {
+  if (!asc.length) return null
+  return dayNum(today) - dayNum(asc[asc.length - 1].date)
 }

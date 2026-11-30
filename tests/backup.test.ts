@@ -6,10 +6,10 @@ const e = (date: string, kg: number): Entry => ({ date, kg, updatedAt: 0 })
 
 describe('copia de seguridad', () => {
   it('ida y vuelta', () => {
-    const b = buildBackup([e('2026-11-30', 119.8), e('2025-06-23', 117)], { goalKg: 100, heightCm: 180, startDate: null })
+    const b = buildBackup([e('2026-11-30', 119.8), e('2025-06-23', 117)], { goalKg: 100, heightCm: 180, startDate: null, alarmKg: 1.5, ceilingKg: null })
     const p = parseBackup(JSON.stringify(b))
     expect(p.entries.map((x) => x.date)).toEqual(['2025-06-23', '2026-11-30'])
-    expect(p.settings).toEqual({ goalKg: 100, heightCm: 180, startDate: null })
+    expect(p.settings).toEqual({ goalKg: 100, heightCm: 180, startDate: null, alarmKg: 1.5, ceilingKg: null })
   })
   it('rechaza archivos que no son suyos o con datos malos', () => {
     expect(() => parseBackup('hola')).toThrow(/no es una copia/)

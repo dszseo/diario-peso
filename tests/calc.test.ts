@@ -29,7 +29,7 @@ describe('pesos', () => {
 describe('resumen', () => {
   const asc = [e('2025-06-23', 117), e('2026-10-30', 128), e('2026-11-12', 124.4), e('2026-11-29', 119.2), e('2026-11-30', 119.8)]
   it('inicio, cambio, lo que queda y progreso', () => {
-    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: null })!
+    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null })!
     expect(s.start.kg).toBe(117)
     expect(s.change).toBe(2.8)
     expect(s.remaining).toBe(19.8)
@@ -37,7 +37,7 @@ describe('resumen', () => {
     expect(s.max.kg).toBe(128)
   })
   it('con día de inicio cuenta desde ahí', () => {
-    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: '2026-10-01' })!
+    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: '2026-10-01', alarmKg: 1.5, ceilingKg: null })!
     expect(s.start.kg).toBe(128)
     expect(s.change).toBe(-8.2)
     expect(s.progress).toBeCloseTo(8.2 / 28)
@@ -121,13 +121,37 @@ describe('tendencia y ritmo', () => {
 describe('hitos', () => {
   const asc = [e('2026-10-30', 128), e('2026-11-12', 124.4), e('2026-11-29', 119.2), e('2026-11-30', 119.8)]
   it('cada 5 kg y franjas de IMC hasta el objetivo', () => {
-    const m = milestones(asc, { goalKg: 90, heightCm: 180, startDate: null })
+    const m = milestones(asc, { goalKg: 90, heightCm: 180, startDate: null, alarmKg: 1.5, ceilingKg: null })
     expect(m.map((x) => x.kg)).toEqual([125, 120, 115, 113.3, 110, 105, 100, 97.1, 95, 90])
     expect(m[0].reached).toBe('2026-11-12')
     expect(m[1].reached).toBe('2026-11-29')
     expect(m[3]).toMatchObject({ label: 'IMC: pasar a «Obesidad de grado I»', reached: null })
   })
   it('sin objetivo por debajo, no hay hitos', () => {
-    expect(milestones(asc, { goalKg: null, heightCm: null, startDate: null })).toEqual([])
+    expect(milestones(asc, { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null })).toEqual([])
+  })
+})
+
+import { daysSinceLast, riseFromLow, stall } from '../src/lib/calc'
+describe('avisos', () => {
+  const bajaYSube = [
+    e('2027-03-01', 103), e('2027-03-05', 101), e('2027-03-10', 100), e('2027-03-12', 99.8),
+    e('2027-03-20', 100.5), e('2027-03-27', 101.2), e('2027-04-02', 101.6),
+  ]
+  it('subida de la media de 7 días desde el mínimo', () => {
+    const r = riseFromLow(bajaYSube, null)!
+    expect(r.minDate).toBe('2027-03-12')
+    expect(r.minKg).toBe(99.9)
+    expect(r.rise).toBeCloseTo(1.5) // 101,4 (media 27 mar-2 abr) − 99,9
+    expect(riseFromLow([e('2027-03-01', 103), e('2027-03-05', 101)], null)).toBeNull()
+  })
+  it('estancado: 3 semanas casi planas lejos del objetivo', () => {
+    const plano = [e('2027-03-01', 100.2), e('2027-03-08', 99.9), e('2027-03-15', 100.1), e('2027-03-21', 100)]
+    expect(stall(plano, 90)).not.toBeNull()
+    expect(stall(plano, 100)).toBeNull()
+    expect(stall(bajaYSube, 90)).toBeNull()
+  })
+  it('días sin pesarse', () => {
+    expect(daysSinceLast(bajaYSube, '2027-04-09')).toBe(7)
   })
 })

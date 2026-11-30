@@ -19,7 +19,8 @@ Diario de peso: PWA para el móvil (Preact + Vite + Dexie/IndexedDB), sin servid
 
 - 30/11/2026: versión 1 publicada. Gráfica: 1M y 3M un punto por peso; 6M, 1A y Todo media por semana (por meses si salen más de 80 semanas), petición del usuario.
 - 30/11: añadido ritmo de 4 semanas (recta de mínimos cuadrados) con fecha prevista y aviso si pasa de 1 kg/semana (NHS: 0,5-1 kg), línea de media de 7 días en 1M/3M, hitos (cada 5 kg, franjas de IMC, objetivo) con ventana al conseguirlos, aviso de copia si pasan 14 días y botón de copia a Drive (.txt).
-- Ideas descartadas por ahora: notas por día y medida de cintura.
+- 30/11 (para no recuperar al llegar a 95-100 kg, problema que cuenta el usuario): alarma si la media de 7 días sube N kg sobre su mínimo (1,5 por defecto), techo de mantenimiento (línea en la gráfica + margen), aviso de estancamiento (3 semanas con |ritmo| < 0,15 kg/sem) y días sin pesarse (≥4). Fuentes de los textos: NHS (0,5-1 kg/sem), Wing y Phelan 2005 (3 de cada 4 se pesan cada semana).
+- Descartado por ahora: notas por día, cintura, carta a uno mismo.
 
 ## Git y despliegue
 

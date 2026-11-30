@@ -120,6 +120,8 @@ input { font: inherit; }
 .chart .pt { fill: var(--surface); stroke: var(--line); stroke-width: 2; }
 .chart .pt.sel { fill: var(--line); }
 .chart .goal { stroke: var(--goal); stroke-width: 2; stroke-dasharray: 6 5; }
+.chart .ceil { stroke: var(--up); stroke-width: 2; stroke-dasharray: 6 5; }
+.chart .ceil-label { fill: var(--up); font-size: 12px; font-weight: 600; }
 .chart .goal-label { fill: var(--goal); font-size: 12px; font-weight: 600; }
 .chart .cursor { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 3 4; opacity: .6; }
 .chart .tip { fill: var(--surface-2); stroke: var(--border); }
@@ -246,3 +248,8 @@ input { font: inherit; }
 .backup-warn .btn { min-height: 40px; padding: 8px 14px; white-space: nowrap; }
 .celebra { text-align: center; justify-items: center; }
 .celebra .em { font-size: 3rem; line-height: 1; }
+.alerta { display: grid; gap: 6px; border-left: 4px solid var(--c, var(--primary)); }
+.alerta.roja { --c: var(--up); background: color-mix(in srgb, var(--up) 12%, var(--surface)); }
+.alerta.azul { --c: var(--primary); }
+.alerta.gris { --c: var(--dim); }
+.alerta strong { font-size: 1.05rem; }
