@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { dayNum, fmtDate, fmtDiff, fmtKg, fromDayNum, todayKey, type Entry } from '../lib/calc'
+import { chartPoints, chartPointsAuto, dayNum, fmtDate, fmtDateShort, fmtDiff, fmtKg, fmtMonthYear, fromDayNum, todayKey, type ChartGrain, type ChartPoint, type Entry } from '../lib/calc'
 
 export type Range = '1M' | '3M' | '6M' | '1A' | 'Todo'
 export const RANGES: Range[] = ['1M', '3M', '6M', '1A', 'Todo']
 const RANGE_DAYS: Record<Range, number | null> = { '1M': 30, '3M': 91, '6M': 182, '1A': 365, Todo: null }
+// En tramos largos, una media por semana: con pesos diarios, un punto por peso se amontona.
+const LONG: Range[] = ['6M', '1A', 'Todo']
 
 const H = 280
 const PAD = { top: 16, right: 14, bottom: 28, left: 44 }
@@ -82,6 +84,11 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
     return all.filter((e) => dayNum(e.date) >= from)
   }, [all, days, today])
 
+  const { grain, points: pts } = useMemo((): { grain: ChartGrain; points: ChartPoint[] } => {
+    if (!LONG.includes(range)) return { grain: 'dia', points: chartPoints(visible, 'dia') }
+    return chartPointsAuto(visible)
+  }, [visible, range])
+
   // Al cambiar de tramo o añadir un peso, se marca el último.
   useEffect(() => setSel(null), [range, all])
 
@@ -93,7 +100,6 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
     )
   }
 
-  const pts = visible.map((e) => ({ e, d: dayNum(e.date) }))
   let d0 = days == null ? pts[0].d : today - days
   let d1 = days == null ? pts[pts.length - 1].d : today
   if (d1 - d0 < 6) {
@@ -101,8 +107,8 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
   }
   if (days == null) d1 = Math.max(d1, d0 + 6)
 
-  let lo = Math.min(...visible.map((e) => e.kg))
-  let hi = Math.max(...visible.map((e) => e.kg))
+  let lo = Math.min(...pts.map((p) => p.kg))
+  let hi = Math.max(...pts.map((p) => p.kg))
   // El objetivo entra en la escala solo si está cerca; si no, aplastaría la línea.
   const goalNear = goalKg != null && goalKg >= lo - (hi - lo) * 0.6 - 1 && goalKg <= hi + (hi - lo) * 0.6 + 1
   if (goalNear && goalKg != null) {
@@ -127,7 +133,7 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
   for (let v = yMin; v <= yMax + 1e-9; v += step) yTicks.push(Math.round(v * 100) / 100)
   const xTicks = dateTicks(d0, d1, iw, xOf)
 
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.d).toFixed(1)} ${yOf(p.e.kg).toFixed(1)}`).join(' ')
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.d).toFixed(1)} ${yOf(p.kg).toFixed(1)}`).join(' ')
   const area = `${path} L${xOf(pts[pts.length - 1].d).toFixed(1)} ${PAD.top + ih} L${xOf(pts[0].d).toFixed(1)} ${PAD.top + ih} Z`
   const r = pts.length > 120 ? 2 : pts.length > 60 ? 3 : 4
 
@@ -154,14 +160,21 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
   return (
     <div class="chart" ref={wrap}>
       <p class="readout" aria-live="polite">
-        <strong>{fmtKg(sp.e.kg)}</strong> <span>{fmtDate(sp.e.date)}</span>
-        {selIdx > 0 && <span class={`rd ${sp.e.kg < pts[selIdx - 1].e.kg ? 'down' : sp.e.kg > pts[selIdx - 1].e.kg ? 'up' : ''}`}>{fmtDiff(sp.e.kg - pts[selIdx - 1].e.kg)}</span>}
+        <strong>{fmtKg(sp.kg)}</strong>
+        {grain === 'dia' && <span>{fmtDate(sp.key)}</span>}
+        {selIdx > 0 && <span class={`rd ${sp.kg < pts[selIdx - 1].kg ? 'down' : sp.kg > pts[selIdx - 1].kg ? 'up' : ''}`}>{fmtDiff(sp.kg - pts[selIdx - 1].kg)}</span>}
+        {grain !== 'dia' && (
+          <span class="full">
+            Media {grain === 'semana' ? `de la semana del ${fmtDateShort(sp.key)}` : `de ${fmtMonthYear(sp.key)}`} ·{' '}
+            {sp.count === 1 ? '1 peso' : `${sp.count} pesos`}
+          </span>
+        )}
       </p>
       <svg
         width={width}
         height={H}
         role="img"
-        aria-label={`Gráfica de peso: ${visible.length} registros, último ${fmtKg(pts[pts.length - 1].e.kg)}`}
+        aria-label={`Gráfica de peso: ${visible.length} registros, último ${fmtKg(visible[visible.length - 1].kg)}`}
         onPointerDown={(e) => pick(e.clientX)}
         onPointerMove={(e) => e.buttons && pick(e.clientX)}
       >
@@ -202,9 +215,9 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
         <path d={path} class="line" />
         {pts.map((p, i) => (
           <circle
-            key={p.e.date}
+            key={p.key}
             cx={xOf(p.d)}
-            cy={yOf(p.e.kg)}
+            cy={yOf(p.kg)}
             r={i === selIdx ? r + 2.5 : r}
             class={i === selIdx ? 'pt sel' : 'pt'}
           />
@@ -217,7 +230,8 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
         </p>
       )}
       <p class="chart-note">
-        {visible.length === 1 ? '1 peso' : `${visible.length} pesos`} · cada punto es un registro · toca o desliza para ver cada uno
+        {visible.length === 1 ? '1 peso' : `${visible.length} pesos`} ·{' '}
+        {grain === 'dia' ? 'un punto por peso' : grain === 'semana' ? 'un punto por semana (media)' : 'un punto por mes (media)'} · toca o desliza
       </p>
     </div>
   )

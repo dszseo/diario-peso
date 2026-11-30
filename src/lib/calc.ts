@@ -303,3 +303,41 @@ export function kgForBmi(value: number, heightCm: number): number {
   const m = heightCm / 100
   return Math.round(value * m * m * 10) / 10
 }
+
+// ---------- Puntos de la gráfica ----------
+
+export type ChartGrain = 'dia' | 'semana' | 'mes'
+
+export interface ChartPoint {
+  /** Día (número) donde se dibuja: el día del peso o la fecha media de los pesos del grupo. */
+  d: number
+  kg: number
+  count: number
+  /** Primer día del grupo (o el día del peso). */
+  key: string
+}
+
+/** Un punto por peso, o la media por semana/mes para tramos largos. */
+export function chartPoints(asc: Entry[], grain: ChartGrain): ChartPoint[] {
+  if (grain === 'dia') return asc.map((e) => ({ d: dayNum(e.date), kg: e.kg, count: 1, key: e.date }))
+  const map = new Map<string, Entry[]>()
+  for (const e of asc) {
+    const k = grain === 'semana' ? mondayOf(e.date) : `${e.date.slice(0, 7)}-01`
+    const arr = map.get(k)
+    if (arr) arr.push(e)
+    else map.set(k, [e])
+  }
+  return [...map].map(([key, es]) => ({
+    key,
+    d: es.reduce((a, e) => a + dayNum(e.date), 0) / es.length,
+    kg: round2(es.reduce((a, e) => a + e.kg, 0) / es.length),
+    count: es.length,
+  }))
+}
+
+/** Semanas si caben (hasta 80 puntos); si no, meses. */
+export function chartPointsAuto(asc: Entry[]): { grain: ChartGrain; points: ChartPoint[] } {
+  const w = chartPoints(asc, 'semana')
+  if (w.length <= 80) return { grain: 'semana', points: w }
+  return { grain: 'mes', points: chartPoints(asc, 'mes') }
+}

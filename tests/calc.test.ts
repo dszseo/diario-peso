@@ -78,3 +78,22 @@ describe('IMC', () => {
     expect(kgForBmi(24.9, 180)).toBe(80.7)
   })
 })
+
+import { chartPoints, chartPointsAuto, dayNum, fromDayNum } from '../src/lib/calc'
+describe('puntos de la gráfica', () => {
+  const asc = [e('2026-11-16', 123.8), e('2026-11-17', 122.5), e('2026-11-18', 122), e('2026-11-19', 121.5), e('2026-11-24', 120.9), e('2026-11-30', 119.8)]
+  it('media por semana, colocada en la fecha media', () => {
+    const p = chartPoints(asc, 'semana')
+    expect(p.map((x) => x.key)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30'])
+    expect(p[0].kg).toBe(122.45)
+    expect(p[0].count).toBe(4)
+    expect(p[2].kg).toBe(119.8)
+  })
+  it('cambia a meses si hay demasiadas semanas', () => {
+    expect(chartPointsAuto(asc).grain).toBe('semana')
+    const many = Array.from({ length: 700 }, (_, i) => e(fromDayNum(dayNum('2025-01-01') + i), 100))
+    const r = chartPointsAuto(many)
+    expect(r.grain).toBe('mes')
+    expect(r.points.length).toBe(24) // ene 2025 a dic 2026
+  })
+})

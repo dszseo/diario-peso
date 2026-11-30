@@ -17,7 +17,7 @@ Diario de peso: PWA para el móvil (Preact + Vite + Dexie/IndexedDB), sin servid
 
 ## Estado
 
-- 30/11/2026: versión 1 publicada.
+- 30/11/2026: versión 1 publicada. Gráfica: 1M y 3M un punto por peso; 6M, 1A y Todo media por semana (por meses si salen más de 80 semanas), petición del usuario.
 - Ideas para más adelante (decidirlas con el usuario): ayuda para perder peso (ritmo, previsión de fecha al objetivo), recordatorio, media de 7 días en la gráfica.
 
 ## Git y despliegue

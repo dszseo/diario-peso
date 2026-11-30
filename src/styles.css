@@ -76,6 +76,7 @@ input { font: inherit; }
 .readout { display: flex; gap: 10px; align-items: baseline; justify-content: center; flex-wrap: wrap; padding: 2px 8px 6px; min-height: 34px; }
 .readout strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .readout span { color: var(--dim); font-size: .9rem; }
+.readout .full { flex-basis: 100%; text-align: center; font-size: .85rem; margin-top: -4px; }
 .readout .rd.down { color: var(--down); } .readout .rd.up { color: var(--up); }
 .content { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 4px 14px calc(110px + var(--safe-b)); }
 .page { display: grid; gap: 14px; }
