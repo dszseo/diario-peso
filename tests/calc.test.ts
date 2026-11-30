@@ -97,3 +97,37 @@ describe('puntos de la gráfica', () => {
     expect(r.points.length).toBe(24) // ene 2025 a dic 2026
   })
 })
+
+import { milestones, projectGoal, trend7, weeklyRate } from '../src/lib/calc'
+describe('tendencia y ritmo', () => {
+  it('media de 7 días por calendario', () => {
+    const t = trend7([e('2026-11-01', 100), e('2026-11-03', 102), e('2026-11-07', 104), e('2026-11-08', 106)])
+    expect(t).toEqual([100, 101, 102, 104])
+  })
+  it('ritmo en una bajada recta de 1 kg por semana', () => {
+    const asc = [0, 7, 14, 21].map((d, i) => e(fromDayNum(dayNum('2026-11-02') + d), 120 - i))
+    const r = weeklyRate(asc)!
+    expect(r.perWeek).toBeCloseTo(-1)
+    expect(r.fitted).toBeCloseTo(117)
+    const p = projectGoal(r, 107)
+    expect(p).toEqual({ kind: 'date', date: '2027-02-01', weeks: 10 })
+    expect(projectGoal({ ...r, perWeek: 0.5 }, 107).kind).toBe('away')
+  })
+  it('sin datos suficientes no da ritmo', () => {
+    expect(weeklyRate([e('2026-11-29', 120), e('2026-11-30', 119)])).toBeNull()
+  })
+})
+
+describe('hitos', () => {
+  const asc = [e('2026-10-30', 128), e('2026-11-12', 124.4), e('2026-11-29', 119.2), e('2026-11-30', 119.8)]
+  it('cada 5 kg y franjas de IMC hasta el objetivo', () => {
+    const m = milestones(asc, { goalKg: 90, heightCm: 180, startDate: null })
+    expect(m.map((x) => x.kg)).toEqual([125, 120, 115, 113.3, 110, 105, 100, 97.1, 95, 90])
+    expect(m[0].reached).toBe('2026-11-12')
+    expect(m[1].reached).toBe('2026-11-29')
+    expect(m[3]).toMatchObject({ label: 'IMC: pasar a «Obesidad de grado I»', reached: null })
+  })
+  it('sin objetivo por debajo, no hay hitos', () => {
+    expect(milestones(asc, { goalKg: null, heightCm: null, startDate: null })).toEqual([])
+  })
+})

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { deleteEntry, entries, saveEntry } from '../db'
-import { entryDialog } from '../ui'
-import { fmtDate, fmtKg, isDateKey, MAX_KG, MIN_KG, parseKg, todayKey } from '../lib/calc'
+import { deleteEntry, entries, saveEntry, settings } from '../db'
+import { celebrate, entryDialog } from '../ui'
+import { fmtDate, fmtKg, isDateKey, MAX_KG, milestones, MIN_KG, parseKg, todayKey } from '../lib/calc'
 import { toast } from '../lib/toast'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -50,9 +50,13 @@ function EntryForm({ editing }: { editing: { date: string; kg: number } | null }
     }
     setBusy(true)
     try {
+      const before = new Set(milestones(entries.value, settings.value).filter((m) => m.reached).map((m) => m.kg))
       await saveEntry(date, kg, editing?.date)
       toast(`Guardado: ${fmtKg(kg)}`)
       close()
+      // Hitos que se consiguen con este peso (si hay varios, el más bajo).
+      const nuevos = milestones(entries.value, settings.value).filter((m) => m.reached && !before.has(m.kg))
+      if (nuevos.length) celebrate.value = nuevos[nuevos.length - 1]
     } catch (e) {
       setError(`No se ha podido guardar: ${e instanceof Error ? e.message : String(e)}`)
       setBusy(false)

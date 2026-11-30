@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { chartPoints, chartPointsAuto, dayNum, fmtDate, fmtDateShort, fmtDiff, fmtKg, fmtMonthYear, fromDayNum, todayKey, type ChartGrain, type ChartPoint, type Entry } from '../lib/calc'
+import { chartPoints, chartPointsAuto, trend7, dayNum, fmtDate, fmtDateShort, fmtDiff, fmtKg, fmtMonthYear, fromDayNum, todayKey, type ChartGrain, type ChartPoint, type Entry } from '../lib/calc'
 
 export type Range = '1M' | '3M' | '6M' | '1A' | 'Todo'
 export const RANGES: Range[] = ['1M', '3M', '6M', '1A', 'Todo']
@@ -89,6 +89,12 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
     return chartPointsAuto(visible)
   }, [visible, range])
 
+  // Media de 7 días de cada peso (calculada con todos, para que el principio del tramo también la tenga).
+  const trendByDate = useMemo(() => {
+    const t = trend7(all)
+    return new Map(all.map((e, i) => [e.date, t[i]]))
+  }, [all])
+
   // Al cambiar de tramo o añadir un peso, se marca el último.
   useEffect(() => setSel(null), [range, all])
 
@@ -135,6 +141,10 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
 
   const path = pts.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.d).toFixed(1)} ${yOf(p.kg).toFixed(1)}`).join(' ')
   const area = `${path} L${xOf(pts[pts.length - 1].d).toFixed(1)} ${PAD.top + ih} L${xOf(pts[0].d).toFixed(1)} ${PAD.top + ih} Z`
+  const showTrend = grain === 'dia' && pts.length >= 3
+  const trendPath = showTrend
+    ? pts.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.d).toFixed(1)} ${yOf(trendByDate.get(p.key) ?? p.kg).toFixed(1)}`).join(' ')
+    : ''
   const r = pts.length > 120 ? 2 : pts.length > 60 ? 3 : 4
 
   const selIdx = sel ?? pts.length - 1
@@ -163,6 +173,9 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
         <strong>{fmtKg(sp.kg)}</strong>
         {grain === 'dia' && <span>{fmtDate(sp.key)}</span>}
         {selIdx > 0 && <span class={`rd ${sp.kg < pts[selIdx - 1].kg ? 'down' : sp.kg > pts[selIdx - 1].kg ? 'up' : ''}`}>{fmtDiff(sp.kg - pts[selIdx - 1].kg)}</span>}
+        {showTrend && trendByDate.has(sp.key) && (
+          <span class="full">Media de 7 días: {fmtKg(trendByDate.get(sp.key)!)}</span>
+        )}
         {grain !== 'dia' && (
           <span class="full">
             Media {grain === 'semana' ? `de la semana del ${fmtDateShort(sp.key)}` : `de ${fmtMonthYear(sp.key)}`} ·{' '}
@@ -212,6 +225,7 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
           </g>
         )}
         <path d={area} fill="url(#relleno)" />
+        {showTrend && <path d={trendPath} class="trend" />}
         <path d={path} class="line" />
         {pts.map((p, i) => (
           <circle
@@ -227,6 +241,12 @@ export function WeightChart({ all, goalKg, range }: { all: Entry[]; goalKg: numb
       {goalKg != null && !goalNear && (
         <p class="chart-note">
           Objetivo: {fmtKg(goalKg)} (fuera de la escala de este periodo)
+        </p>
+      )}
+      {showTrend && (
+        <p class="legend">
+          <span class="key"><i class="k-line" /> Peso</span>
+          <span class="key"><i class="k-trend" /> Media de 7 días (tendencia)</span>
         </p>
       )}
       <p class="chart-note">

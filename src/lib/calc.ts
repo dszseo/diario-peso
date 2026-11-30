@@ -341,3 +341,117 @@ export function chartPointsAuto(asc: Entry[]): { grain: ChartGrain; points: Char
   if (w.length <= 80) return { grain: 'semana', points: w }
   return { grain: 'mes', points: chartPoints(asc, 'mes') }
 }
+
+// ---------- Tendencia, ritmo y previsión ----------
+
+/** Media de los pesos de los últimos 7 días (ese día y los 6 anteriores), para cada registro. */
+export function trend7(asc: Entry[]): number[] {
+  const out: number[] = []
+  let from = 0
+  let sum = 0
+  for (let i = 0; i < asc.length; i++) {
+    sum += asc[i].kg
+    const d = dayNum(asc[i].date)
+    while (dayNum(asc[from].date) < d - 6) {
+      sum -= asc[from].kg
+      from++
+    }
+    out.push(round2(sum / (i - from + 1)))
+  }
+  return out
+}
+
+export const RATE_DAYS = 28
+/** Ritmo que el sistema de salud británico (NHS) da como seguro: entre 0,5 y 1 kg a la semana. */
+export const SAFE_KG_WEEK = 1
+
+export interface Rate {
+  /** kg por semana (negativo = bajando). */
+  perWeek: number
+  /** Peso de la recta en el último día (menos ruido que el último peso suelto). */
+  fitted: number
+  lastDay: number
+  count: number
+}
+
+/**
+ * Ritmo de las últimas 4 semanas: recta de mínimos cuadrados sobre los pesos de ese tramo.
+ * Hace falta al menos 3 pesos que abarquen 10 días o más; si no, null.
+ */
+export function weeklyRate(asc: Entry[], days = RATE_DAYS): Rate | null {
+  if (!asc.length) return null
+  const lastDay = dayNum(asc[asc.length - 1].date)
+  const win = asc.filter((e) => dayNum(e.date) > lastDay - days)
+  if (win.length < 3) return null
+  const xs = win.map((e) => dayNum(e.date) - lastDay)
+  if (xs[xs.length - 1] - xs[0] < 10) return null
+  const ys = win.map((e) => e.kg)
+  const n = xs.length
+  const mx = xs.reduce((a, b) => a + b, 0) / n
+  const my = ys.reduce((a, b) => a + b, 0) / n
+  let num = 0
+  let den = 0
+  for (let i = 0; i < n; i++) {
+    num += (xs[i] - mx) * (ys[i] - my)
+    den += (xs[i] - mx) ** 2
+  }
+  const slope = num / den
+  return { perWeek: round2(slope * 7), fitted: round2(my - slope * mx), lastDay, count: n }
+}
+
+export type Projection =
+  | { kind: 'date'; date: string; weeks: number }
+  | { kind: 'reached' }
+  | { kind: 'away' }
+  | { kind: 'far' }
+
+/** Cuándo se llegaría al objetivo siguiendo el ritmo actual. */
+export function projectGoal(rate: Rate, goalKg: number): Projection {
+  const gap = goalKg - rate.fitted
+  if (Math.abs(gap) < 0.05) return { kind: 'reached' }
+  const perDay = rate.perWeek / 7
+  if (perDay === 0 || Math.sign(perDay) !== Math.sign(gap)) return { kind: 'away' }
+  const daysNeeded = Math.ceil(gap / perDay)
+  if (daysNeeded > 3 * 365) return { kind: 'far' }
+  return { kind: 'date', date: fromDayNum(rate.lastDay + daysNeeded), weeks: Math.round((daysNeeded / 7) * 10) / 10 }
+}
+
+// ---------- Hitos ----------
+
+export interface Milestone {
+  kg: number
+  label: string
+  /** Primer día en que se llegó (desde el inicio). null si aún no. */
+  reached: string | null
+}
+
+/**
+ * Hitos al bajar: cada 5 kg redondos por debajo del peso de inicio hasta el objetivo,
+ * y los cambios de franja de IMC si hay altura. Solo para objetivos por debajo del inicio.
+ */
+export function milestones(asc: Entry[], s: Settings): Milestone[] {
+  const start = startEntry(asc, s.startDate)
+  if (!start || s.goalKg == null || s.goalKg >= start.kg) return []
+  const goal = s.goalKg
+  const marks = new Map<number, string>()
+  for (let kg = Math.floor((start.kg - 0.01) / 5) * 5; kg > goal; kg -= 5) marks.set(kg, `Bajar de ${kg} kg`)
+  if (s.heightCm) {
+    for (const b of BMI_BANDS) {
+      if (b.from === 0) continue
+      // Peso más alto que ya cae en la franja de abajo.
+      const kg = Math.round((kgForBmi(b.from, s.heightCm) - 0.1) * 10) / 10
+      if (kg < start.kg && kg > goal) {
+        const below = BMI_BANDS.find((x) => x.to === b.from)!
+        marks.set(kg, `IMC: pasar a «${below.label}»`)
+      }
+    }
+  }
+  marks.set(goal, 'Objetivo')
+  const since = asc.filter((e) => e.date >= start.date)
+  return [...marks]
+    .sort((a, b) => b[0] - a[0])
+    .map(([kg, label]) => {
+      const hit = label.startsWith('Bajar de') ? since.find((e) => e.kg < kg) : since.find((e) => e.kg <= kg)
+      return { kg, label, reached: hit ? hit.date : null }
+    })
+}

@@ -4,7 +4,8 @@ import { registerSW } from 'virtual:pwa-register'
 import { useLocation } from './router'
 import { toastMessage } from './lib/toast'
 import { EntryDialog } from './components/EntryDialog'
-import { entryDialog } from './ui'
+import { celebrate, entryDialog } from './ui'
+import { fmtKg } from './lib/calc'
 import { loadError } from './db'
 
 const TABS = [
@@ -65,6 +66,24 @@ export function Shell({ children }: { children: ComponentChildren }) {
       </nav>
 
       <EntryDialog />
+      {celebrate.value && (
+        <div class="dialog-backdrop" onClick={() => (celebrate.value = null)}>
+          <div class="dialog celebra" onClick={(e) => e.stopPropagation()}>
+            <span class="em" aria-hidden="true">🎉</span>
+            <h2>{celebrate.value.label === 'Objetivo' ? '¡Objetivo conseguido!' : '¡Hito conseguido!'}</h2>
+            <p>
+              {celebrate.value.label === 'Objetivo'
+                ? `Has llegado a ${fmtKg(celebrate.value.kg)}.`
+                : celebrate.value.label.startsWith('Bajar de')
+                  ? `Has bajado de ${celebrate.value.kg} kg.`
+                  : `${celebrate.value.label} (${fmtKg(celebrate.value.kg)} o menos).`}
+            </p>
+            <button class="btn primary" onClick={() => (celebrate.value = null)}>
+              ¡Vamos!
+            </button>
+          </div>
+        </div>
+      )}
       {toastMessage.value && <div class="toast">{toastMessage.value}</div>}
       {needRefresh && (
         <div class="update-bar">
