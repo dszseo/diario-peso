@@ -1,0 +1,29 @@
+# Reglas de trabajo en este repo
+
+## Reglas fijas (aplican a todo el código de este usuario, sin excepción)
+
+1. **Nunca ocultar, silenciar o "arreglar con un comentario" un problema de seguridad, validación de datos o similar** solo para que algo "pase" una revisión. Arreglarlo de verdad, en el punto exacto donde ocurre.
+2. **Contar TODO lo que se encuentre, incluso lo que no se preguntó directamente.**
+3. **Ser un aliado, no una caja negra que decide sola.** Decisiones de seguridad, datos o producción: comentarlas y decidir juntos.
+4. **Llevar la contraria cuando haga falta.**
+5. **No escribir nada que referencie IA/Claude/Anthropic en código, comentarios, commits o textos publicados.**
+
+## Qué es
+
+Diario de peso: PWA para el móvil (Preact + Vite + Dexie/IndexedDB), sin servidor. Los pesos se quedan solo en el móvil; copia de seguridad en JSON (`src/lib/backup.ts`) que se descarga y se vuelve a cargar en Ajustes. Pantallas: Resumen (gráfica con todos los registros, 1M/3M/6M/1A/Todo), Historial (día/semana/mes/año, tocar para corregir o borrar), IMC (franjas de la OMS), Ajustes (objetivo, altura, día de inicio, copia).
+
+- Un peso por día (clave = fecha AAAA-MM-DD).
+- Historial inicial del usuario (30 pesos del 23/06/2025 al 30/11/2026, sacados de las capturas de su app anterior y comprobados con sus diferencias): `revision/diario-peso-historial-inicial.json` (fuera del repo).
+
+## Estado
+
+- 30/11/2026: versión 1 publicada.
+- Ideas para más adelante (decidirlas con el usuario): ayuda para perder peso (ritmo, previsión de fecha al objetivo), recordatorio, media de 7 días en la gráfica.
+
+## Git y despliegue
+
+- Git lo gestiona únicamente Claude. Repo **público** (GitHub Pages: `dszseo.github.io/diario-peso`); el código es público, los datos no (están en el móvil).
+- **⚠️ `push` a `main` despliega a producción** (`.github/workflows/deploy.yml`). Antes: typecheck, test y build.
+- En este PC no hay Node: todo con Docker `node:20-alpine`:
+  `docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -v $PWD:/app -w /app node:20-alpine sh -c "npx tsc --noEmit && npx vitest run && npm run build"`
+- Capturas de prueba: `revision/prueba.js` con `~/.local/bin/pw-run` (servir `dist/` en el puerto 4173).
