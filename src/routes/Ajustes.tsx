@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { entries, lastBackupAt, markBackup, replaceAll, saveSettings, settings } from '../db'
 import { buildBackup, parseBackup, planMerge, type MergePlan, type ParsedBackup } from '../lib/backup'
-import { fmtDate, fmtKg, isDateKey, MAX_ALARM, MAX_CM, MAX_KG, MIN_ALARM, MIN_CM, MIN_KG, parseCm, parseKg, todayKey, type Settings } from '../lib/calc'
+import { fmtDate, fmtKg, isDateKey, MAX_ALARM, MAX_CM, MAX_KG, MIN_ALARM, MIN_CM, MIN_KG, parseCm, parseKg, REMIND_OPTIONS, todayKey, type Settings } from '../lib/calc'
 import { downloadText, readFileAsText } from '../lib/download'
 import { shareBackup } from '../copia'
 import { storageStatus } from '../lib/persist'
@@ -16,6 +16,7 @@ export function Ajustes() {
   const [start, setStart] = useState(s.startDate ?? '')
   const [alarm, setAlarm] = useState(num(s.alarmKg))
   const [ceiling, setCeiling] = useState(num(s.ceilingKg))
+  const [remind, setRemind] = useState(s.remindDays)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState<{ parsed: ParsedBackup; plan: MergePlan; name: string } | null>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
@@ -51,7 +52,7 @@ export function Ajustes() {
       ceilingKg = parseKg(ceiling)
       if (ceilingKg == null) return setError(`El techo tiene que estar entre ${MIN_KG} y ${MAX_KG} kg.`)
     }
-    const next: Settings = { goalKg, heightCm, startDate: start || null, alarmKg, ceilingKg }
+    const next: Settings = { goalKg, heightCm, startDate: start || null, alarmKg, ceilingKg, remindDays: remind }
     try {
       await saveSettings(next)
       setError(null)
@@ -98,6 +99,7 @@ export function Ajustes() {
               startDate: cur.startDate ?? ps.startDate,
               alarmKg: cur.alarmKg,
               ceilingKg: cur.ceilingKg ?? ps.ceilingKg,
+              remindDays: cur.remindDays,
             }
           : null
         await replaceAll(plan.merged, merged)
@@ -108,6 +110,7 @@ export function Ajustes() {
       setStart(s2.startDate ?? '')
       setAlarm(num(s2.alarmKg))
       setCeiling(num(s2.ceilingKg))
+      setRemind(s2.remindDays)
       toast(mode === 'replace' ? `Copia cargada: ${parsed.entries.length} pesos` : `Añadidos ${plan.added} pesos, cambiados ${plan.changed}`)
       setPending(null)
     } catch (e) {
@@ -157,6 +160,16 @@ export function Ajustes() {
             El peso que no quieres volver a pasar. Sale en la gráfica y en Resumen verás el margen que te queda.
           </small>
         </label>
+        <div class="field">
+          <span>Si cierras un aviso con la ✕, vuelve a salir a los</span>
+          <div class="seg" role="group" aria-label="Días para volver a avisar">
+            {REMIND_OPTIONS.map((d) => (
+              <button type="button" key={d} aria-pressed={d === remind} onClick={() => setRemind(d)}>
+                {d} días
+              </button>
+            ))}
+          </div>
+        </div>
         {error && <p class="hint error">{error}</p>}
         <button type="submit" class="btn primary">
           Guardar

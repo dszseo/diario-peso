@@ -16,9 +16,12 @@ export interface Settings {
   alarmKg: number | null
   /** Peso que no quieres pasar (mantenimiento). null = sin techo. */
   ceilingKg: number | null
+  /** Días que tarda en volver a salir un aviso cerrado con la X. */
+  remindDays: number
 }
 
-export const DEFAULT_SETTINGS: Settings = { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null }
+export const REMIND_OPTIONS = [3, 4, 7] as const
+export const DEFAULT_SETTINGS: Settings = { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null, remindDays: 7 }
 export const MIN_ALARM = 0.5
 export const MAX_ALARM = 10
 

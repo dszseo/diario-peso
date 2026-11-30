@@ -7,6 +7,7 @@ import {
   MIN_ALARM,
   MIN_CM,
   MIN_KG,
+  REMIND_OPTIONS,
   sortAsc,
   type Entry,
   type Settings,
@@ -78,6 +79,7 @@ export function parseBackup(text: string, now = Date.now()): ParsedBackup {
       alarmKg:
         s.alarmKg === null ? null : isNum(s.alarmKg) && s.alarmKg >= MIN_ALARM && s.alarmKg <= MAX_ALARM ? s.alarmKg : DEFAULT_SETTINGS.alarmKg,
       ceilingKg: isNum(s.ceilingKg) && s.ceilingKg >= MIN_KG && s.ceilingKg <= MAX_KG ? s.ceilingKg : DEFAULT_SETTINGS.ceilingKg,
+      remindDays: isNum(s.remindDays) && (REMIND_OPTIONS as readonly number[]).includes(s.remindDays) ? s.remindDays : DEFAULT_SETTINGS.remindDays,
     }
   }
   return { entries: sortAsc([...byDate.values()]), settings }

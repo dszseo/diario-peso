@@ -29,7 +29,7 @@ describe('pesos', () => {
 describe('resumen', () => {
   const asc = [e('2025-06-23', 117), e('2026-10-30', 128), e('2026-11-12', 124.4), e('2026-11-29', 119.2), e('2026-11-30', 119.8)]
   it('inicio, cambio, lo que queda y progreso', () => {
-    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null })!
+    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null, remindDays: 7 })!
     expect(s.start.kg).toBe(117)
     expect(s.change).toBe(2.8)
     expect(s.remaining).toBe(19.8)
@@ -37,7 +37,7 @@ describe('resumen', () => {
     expect(s.max.kg).toBe(128)
   })
   it('con día de inicio cuenta desde ahí', () => {
-    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: '2026-10-01', alarmKg: 1.5, ceilingKg: null })!
+    const s = summarize(asc, { goalKg: 100, heightCm: null, startDate: '2026-10-01', alarmKg: 1.5, ceilingKg: null, remindDays: 7 })!
     expect(s.start.kg).toBe(128)
     expect(s.change).toBe(-8.2)
     expect(s.progress).toBeCloseTo(8.2 / 28)
@@ -121,14 +121,14 @@ describe('tendencia y ritmo', () => {
 describe('hitos', () => {
   const asc = [e('2026-10-30', 128), e('2026-11-12', 124.4), e('2026-11-29', 119.2), e('2026-11-30', 119.8)]
   it('cada 5 kg y franjas de IMC hasta el objetivo', () => {
-    const m = milestones(asc, { goalKg: 90, heightCm: 180, startDate: null, alarmKg: 1.5, ceilingKg: null })
+    const m = milestones(asc, { goalKg: 90, heightCm: 180, startDate: null, alarmKg: 1.5, ceilingKg: null, remindDays: 7 })
     expect(m.map((x) => x.kg)).toEqual([125, 120, 115, 113.3, 110, 105, 100, 97.1, 95, 90])
     expect(m[0].reached).toBe('2026-11-12')
     expect(m[1].reached).toBe('2026-11-29')
     expect(m[3]).toMatchObject({ label: 'IMC: pasar a «Obesidad de grado I»', reached: null })
   })
   it('sin objetivo por debajo, no hay hitos', () => {
-    expect(milestones(asc, { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null })).toEqual([])
+    expect(milestones(asc, { goalKg: null, heightCm: null, startDate: null, alarmKg: 1.5, ceilingKg: null, remindDays: 7 })).toEqual([])
   })
 })
 

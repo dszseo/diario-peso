@@ -253,3 +253,7 @@ input { font: inherit; }
 .alerta.azul { --c: var(--primary); }
 .alerta.gris { --c: var(--dim); }
 .alerta strong { font-size: 1.05rem; }
+.con-x { position: relative; padding-right: 48px; }
+.cerrar { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--dim); font-size: 1.1rem; display: grid; place-items: center; }
+.cerrar:active { background: var(--surface-2); }
+.backup-warn.con-x { padding-right: 48px; }

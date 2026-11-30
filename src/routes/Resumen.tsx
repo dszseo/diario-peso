@@ -1,10 +1,11 @@
 import { useState } from 'preact/hooks'
-import { entries, lastBackupAt, settings } from '../db'
+import { dismissUntil, dismissed, entries, lastBackupAt, settings } from '../db'
 import { BACKUP_EVERY_DAYS, daysSinceBackup, shareBackup } from '../copia'
 import { RANGES, WeightChart, type Range } from '../components/Chart'
-import { daysSinceLast, fmtDate, fmtDiff, fmtKg, fmtNum, milestones, riseFromLow, stall, trend7, projectGoal, SAFE_KG_WEEK, startEntry, summarize, weeklyRate } from '../lib/calc'
+import { dayNum, daysSinceLast, fromDayNum, todayKey, fmtDate, fmtDiff, fmtKg, fmtNum, milestones, riseFromLow, stall, trend7, projectGoal, SAFE_KG_WEEK, startEntry, summarize, weeklyRate } from '../lib/calc'
 import { navigate } from '../router'
 import { entryDialog } from '../ui'
+import { toast } from '../lib/toast'
 
 function tone(n: number | null): string {
   if (n == null || Math.round(n * 10) === 0) return ''
@@ -132,9 +133,10 @@ export function Resumen() {
 
 function BackupWarn() {
   const d = daysSinceBackup(lastBackupAt.value)
-  if (d != null && d < BACKUP_EVERY_DAYS) return null
+  if ((d != null && d < BACKUP_EVERY_DAYS) || cerrado('copia')) return null
   return (
-    <section class="card backup-warn hint warn">
+    <section class="card backup-warn hint warn con-x">
+      <Cerrar id="copia" />
       <span>{d == null ? 'Aún no has guardado ninguna copia.' : `Hace ${d} días de tu última copia.`}</span>
       <button class="btn primary" onClick={shareBackup}>
         Guardar en Drive
@@ -250,8 +252,9 @@ function Avisos() {
   const sin = daysSinceLast(all)
   return (
     <>
-      {alarma && (
-        <section class="card alerta roja" role="alert">
+      {alarma && !cerrado('subida') && (
+        <section class="card alerta roja con-x" role="alert">
+          <Cerrar id="subida" />
           <strong>Tu media ha subido {fmtDiff(alarma.rise)} desde tu mínimo</strong>
           <p>
             Lo más bajo fue {fmtKg(alarma.minKg)} (media de 7 días, {fmtDate(alarma.minDate)}); ahora estás en{' '}
@@ -264,8 +267,10 @@ function Avisos() {
         </section>
       )}
       {s.ceilingKg != null &&
+        !cerrado('techo') &&
         (last.kg > s.ceilingKg ? (
-          <section class="card alerta roja" role="alert">
+          <section class="card alerta roja con-x" role="alert">
+            <Cerrar id="techo" />
             <strong>Has pasado tu techo de {fmtKg(s.ceilingKg)}</strong>
             <p>
               Tu último peso es {fmtKg(last.kg)} ({fmtDiff(last.kg - s.ceilingKg)} por encima). Tu media de 7 días:{' '}
@@ -273,13 +278,15 @@ function Avisos() {
             </p>
           </section>
         ) : (
-          <section class="card alerta gris">
+          <section class="card alerta gris con-x">
+            <Cerrar id="techo" />
             <span class="lbl">Margen hasta tu techo ({fmtKg(s.ceilingKg)})</span>
             <strong>{fmtKg(s.ceilingKg - last.kg)}</strong>
           </section>
         ))}
-      {st && (
-        <section class="card alerta azul">
+      {st && !cerrado('estanco') && (
+        <section class="card alerta azul con-x">
+          <Cerrar id="estanco" />
           <strong>Llevas 3 semanas sin bajar</strong>
           <p>
             Tu ritmo de estas 3 semanas es {fmtDiff(st.perWeek)} a la semana. Es normal: al pesar menos, el cuerpo gasta
@@ -288,8 +295,9 @@ function Avisos() {
           <p class="sub">Lo que más ayuda a no recuperar es seguir pesándote, aunque no baje.</p>
         </section>
       )}
-      {sin != null && sin >= 4 && (
-        <section class="card alerta gris">
+      {sin != null && sin >= 4 && !cerrado('sinpesar') && (
+        <section class="card alerta gris con-x">
+          <Cerrar id="sinpesar" />
           <strong>Llevas {sin} días sin pesarte</strong>
           <p class="sub">
             Quienes mantienen el peso perdido suelen pesarse al menos una vez a la semana (3 de cada 4 en el registro
@@ -298,5 +306,29 @@ function Avisos() {
         </section>
       )}
     </>
+  )
+}
+
+/** ¿Está cerrado ese aviso hoy? */
+function cerrado(id: string): boolean {
+  const until = dismissed.value[id]
+  return !!until && todayKey() < until
+}
+
+/** Botón ✕: cierra el aviso durante los días elegidos en Ajustes. */
+function Cerrar({ id }: { id: string }) {
+  const days = settings.value.remindDays
+  return (
+    <button
+      class="cerrar"
+      aria-label={`Ocultar este aviso ${days} días`}
+      title={`Ocultar ${days} días`}
+      onClick={() => {
+        dismissUntil(id, fromDayNum(dayNum(todayKey()) + days)).catch((e) => toast(`No se ha podido ocultar: ${e}`))
+        toast(`Oculto ${days} días`)
+      }}
+    >
+      ✕
+    </button>
   )
 }
